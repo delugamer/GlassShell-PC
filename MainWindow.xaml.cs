@@ -26,7 +26,7 @@ namespace LiquidDock
             InitializeComponent();
             IniciarReloj();
 
-            KeyDown += (s, e) =>
+            KeyDown += (_, e) =>
             {
                 if (e.Key == Key.Q && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
                 {
@@ -37,25 +37,21 @@ namespace LiquidDock
 
         private void Continuar_Click(object sender, RoutedEventArgs e)
         {
-            VistaAviso.Visibility = Visibility.Collapsed;
-            VistaMenu.Visibility = Visibility.Visible;
+            PanelAviso.Visibility = Visibility.Collapsed;
+            PanelMenuCompleto.Visibility = Visibility.Visible;
 
-            DoubleAnimation fadeIn = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(350));
-            VistaMenu.BeginAnimation(OpacityProperty, fadeIn);
+            DoubleAnimation animacionEntrada = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(350));
+            PanelMenuCompleto.BeginAnimation(OpacityProperty, animacionEntrada);
 
             OcultarBarraWindows();
         }
 
-        private void ToggleBarra_Click(object sender, RoutedEventArgs e)
+        private void AlternarBarra_Click(object sender, RoutedEventArgs e)
         {
             if (barraOculta)
-            {
                 MostrarBarraWindows();
-            }
             else
-            {
                 OcultarBarraWindows();
-            }
         }
 
         private void OcultarBarraWindows()
@@ -67,7 +63,7 @@ namespace LiquidDock
             if (secondaryTaskbar != IntPtr.Zero) ShowWindow(secondaryTaskbar, SW_HIDE);
 
             barraOculta = true;
-            TxtEstadoBarra.Text = "Barra Windows: Oculta";
+            TxtBarraEstado.Text = "Barra Windows: Oculta";
         }
 
         private void MostrarBarraWindows()
@@ -79,7 +75,7 @@ namespace LiquidDock
             if (secondaryTaskbar != IntPtr.Zero) ShowWindow(secondaryTaskbar, SW_SHOW);
 
             barraOculta = false;
-            TxtEstadoBarra.Text = "Barra Windows: Visible";
+            TxtBarraEstado.Text = "Barra Windows: Visible";
         }
 
         private void IniciarReloj()
@@ -92,28 +88,28 @@ namespace LiquidDock
 
         private void ActualizarReloj()
         {
-            TxtHora.Text = DateTime.Now.ToString("HH:mm:ss");
-            TxtFecha.Text = DateTime.Now.ToString("dddd, dd MMMM yyyy");
+            TxtReloj.Text = DateTime.Now.ToString("HH:mm:ss");
+            TxtFechaCompleta.Text = DateTime.Now.ToString("dddd, dd MMMM yyyy");
         }
 
-        private void AbrirApp_Click(object sender, RoutedEventArgs e)
+        private void LanzarApp_Click(object sender, RoutedEventArgs e)
         {
             if (sender is Button btn && btn.Tag is string comando)
             {
-                EjecutarComando(comando);
+                EjecutarProceso(comando);
             }
         }
 
-        private void AbrirRutaPersonalizada_Click(object sender, RoutedEventArgs e)
+        private void EjecutarRuta_Click(object sender, RoutedEventArgs e)
         {
-            string ruta = TxtRutaCustom.Text.Trim();
+            string ruta = TxtRutaPrograma.Text.Trim();
             if (!string.IsNullOrWhiteSpace(ruta))
             {
-                EjecutarComando(ruta);
+                EjecutarProceso(ruta);
             }
         }
 
-        private void EjecutarComando(string comando)
+        private void EjecutarProceso(string comando)
         {
             try
             {
@@ -121,7 +117,11 @@ namespace LiquidDock
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"No se pudo abrir '{comando}':\n{ex.Message}", "Error al abrir app");
+                MessageBox.Show(
+                    $"No se pudo abrir '{comando}':\n{ex.Message}",
+                    "Error al ejecutar",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
             }
         }
 

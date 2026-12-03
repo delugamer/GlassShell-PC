@@ -1,16 +1,13 @@
 using System;
 using System.Diagnostics;
-using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
 
@@ -109,80 +106,34 @@ namespace LiquidDock
         {
             Button itemBtn = new Button
             {
+                Content = nombre,
                 Tag = rutaEjecutable,
-                Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(42, 255, 255, 255)),
-                BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(110, 255, 255, 255)),
+                Background = new SolidColorBrush(Color.FromArgb(42, 255, 255, 255)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(110, 255, 255, 255)),
                 BorderThickness = new Thickness(1),
-                Foreground = System.Windows.Media.Brushes.White,
-                Padding = new Thickness(10, 6, 10, 6),
-                Margin = new Thickness(0, 0, 8, 0),
-                Cursor = Cursors.Hand,
-                ToolTip = $"Abrir {nombre} ({rutaEjecutable})"
-            };
-
-            StackPanel contenido = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-
-            ImageSource? icono = ObtenerIconoEjecutable(rutaEjecutable);
-            if (icono != null)
-            {
-                System.Windows.Controls.Image img = new System.Windows.Controls.Image
-                {
-                    Source = icono,
-                    Width = 20,
-                    Height = 20,
-                    Margin = new Thickness(0, 0, 7, 0)
-                };
-                contenido.Children.Add(img);
-            }
-
-            TextBlock txt = new TextBlock
-            {
-                Text = nombre,
+                Foreground = Brushes.White,
                 FontSize = 12.5,
                 FontWeight = FontWeights.SemiBold,
-                VerticalAlignment = VerticalAlignment.Center
+                Padding = new Thickness(14, 7, 14, 7),
+                Margin = new Thickness(0, 0, 8, 0),
+                Cursor = Cursors.Hand,
+                ToolTip = $"Clic izquierdo: abrir {nombre} | Clic derecho: quitar de la taskbar"
             };
-            contenido.Children.Add(txt);
 
-            itemBtn.Content = contenido;
+            // Clic izquierdo: abre la aplicación
             itemBtn.Click += (_, _) => EjecutarProceso(rutaEjecutable);
 
+            // Clic derecho: quita el botón de la taskbar
+            itemBtn.MouseRightButtonUp += (s, e) =>
+            {
+                e.Handled = true;
+                if (s is Button clickedBtn)
+                {
+                    TaskbarAppsPanel.Children.Remove(clickedBtn);
+                }
+            };
+
             TaskbarAppsPanel.Children.Add(itemBtn);
-        }
-
-        private ImageSource? ObtenerIconoEjecutable(string ruta)
-        {
-            try
-            {
-                string rutaResuelta = ResolverRutaEjecutable(ruta);
-                if (!File.Exists(rutaResuelta)) return null;
-
-                using Icon? extracted = System.Drawing.Icon.ExtractAssociatedIcon(rutaResuelta);
-                if (extracted == null) return null;
-
-                return Imaging.CreateBitmapSourceFromHIcon(
-                    extracted.Handle,
-                    Int32Rect.Empty,
-                    BitmapSizeOptions.FromEmptyOptions());
-            }
-            catch
-            {
-                return null;
-            }
-        }
-
-        private string ResolverRutaEjecutable(string comando)
-        {
-            if (File.Exists(comando)) return comando;
-
-            string system32 = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", comando);
-            if (File.Exists(system32)) return system32;
-
-            return comando;
         }
 
         private void AlternarBarra_Click(object sender, RoutedEventArgs e)

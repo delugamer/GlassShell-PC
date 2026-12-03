@@ -6,6 +6,32 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Generar icono de la app
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $bmp = New-Object System.Drawing.Bitmap 64, 64
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+          $g.Clear([System.Drawing.Color]::Transparent)
+          $brush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
+            [System.Drawing.Point]::new(0, 0),
+            [System.Drawing.Point]::new(64, 64),
+            [System.Drawing.Color]::FromArgb(235, 56, 189, 248),
+            [System.Drawing.Color]::FromArgb(235, 30, 64, 175)
+          )
+          $g.FillEllipse($brush, 4, 4, 56, 56)
+          $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(210, 255, 255, 255), 3)
+          $g.DrawEllipse($pen, 4, 4, 56, 56)
+          $innerBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(110, 255, 255, 255))
+          $g.FillEllipse($innerBrush, 14, 12, 32, 20)
+          $hIcon = $bmp.GetHicon()
+          $icon = [System.Drawing.Icon]::FromHandle($hIcon)
+          $fs = [System.IO.File]::Create("app.ico")
+          $icon.Save($fs)
+          $fs.Close()
+          $icon.Dispose()
+          $bmp.Dispose()
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:

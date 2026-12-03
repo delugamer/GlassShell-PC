@@ -1,11 +1,18 @@
 using System;
 using System.Diagnostics;
+using System.Drawing;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Microsoft.Win32;
 
 namespace LiquidDock
 {
@@ -25,6 +32,7 @@ namespace LiquidDock
         {
             InitializeComponent();
             IniciarReloj();
+            CargarAppsIniciales();
 
             KeyDown += (_, e) =>
             {
@@ -35,15 +43,146 @@ namespace LiquidDock
             };
         }
 
+        private void CargarAppsIniciales()
+        {
+            AgregarAppATaskbar("Explorador", "explorer.exe");
+            AgregarAppATaskbar("Bloc de notas", "notepad.exe");
+            AgregarAppATaskbar("Calculadora", "calc.exe");
+        }
+
         private void Continuar_Click(object sender, RoutedEventArgs e)
         {
             PanelAviso.Visibility = Visibility.Collapsed;
             PanelMenuCompleto.Visibility = Visibility.Visible;
 
-            DoubleAnimation animacionEntrada = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(350));
+            DoubleAnimation animacionEntrada = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(320));
             PanelMenuCompleto.BeginAnimation(OpacityProperty, animacionEntrada);
 
             OcultarBarraWindows();
+        }
+
+        private void Encabezado_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.LeftButton == MouseButtonState.Pressed)
+            {
+                DragMove();
+            }
+        }
+
+        private void ResizeThumb_DragDelta(object sender, DragDeltaEventArgs e)
+        {
+            double nuevoAncho = Width + e.HorizontalChange;
+            double nuevoAlto = Height + e.VerticalChange;
+
+            if (nuevoAncho >= MinWidth) Width = nuevoAncho;
+            if (nuevoAlto >= MinHeight) Height = nuevoAlto;
+        }
+
+        private void AgregarAppArchivo_Click(object sender, RoutedEventArgs e)
+        {
+            OpenFileDialog dialog = new OpenFileDialog
+            {
+                Title = "Selecciona una aplicación para tu taskbar Liquid Glass",
+                Filter = "Programas (*.exe)|*.exe|Todos los archivos (*.*)|*.*"
+            };
+
+            if (dialog.ShowDialog() == true)
+            {
+                string nombre = Path.GetFileNameWithoutExtension(dialog.FileName);
+                AgregarAppATaskbar(nombre, dialog.FileName);
+            }
+        }
+
+        private void AgregarPreset_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is string dato)
+            {
+                string[] partes = dato.Split('|');
+                if (partes.Length == 2)
+                {
+                    AgregarAppATaskbar(partes[0], partes[1]);
+                }
+            }
+        }
+
+        private void AgregarAppATaskbar(string nombre, string rutaEjecutable)
+        {
+            Button itemBtn = new Button
+            {
+                Tag = rutaEjecutable,
+                Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(42, 255, 255, 255)),
+                BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(110, 255, 255, 255)),
+                BorderThickness = new Thickness(1),
+                Foreground = System.Windows.Media.Brushes.White,
+                Padding = new Thickness(10, 6, 10, 6),
+                Margin = new Thickness(0, 0, 8, 0),
+                Cursor = Cursors.Hand,
+                ToolTip = $"Abrir {nombre} ({rutaEjecutable})"
+            };
+
+            StackPanel contenido = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
+            ImageSource? icono = ObtenerIconoEjecutable(rutaEjecutable);
+            if (icono != null)
+            {
+                System.Windows.Controls.Image img = new System.Windows.Controls.Image
+                {
+                    Source = icono,
+                    Width = 20,
+                    Height = 20,
+                    Margin = new Thickness(0, 0, 7, 0)
+                };
+                contenido.Children.Add(img);
+            }
+
+            TextBlock txt = new TextBlock
+            {
+                Text = nombre,
+                FontSize = 12.5,
+                FontWeight = FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            contenido.Children.Add(txt);
+
+            itemBtn.Content = contenido;
+            itemBtn.Click += (_, _) => EjecutarProceso(rutaEjecutable);
+
+            TaskbarAppsPanel.Children.Add(itemBtn);
+        }
+
+        private ImageSource? ObtenerIconoEjecutable(string ruta)
+        {
+            try
+            {
+                string rutaResuelta = ResolverRutaEjecutable(ruta);
+                if (!File.Exists(rutaResuelta)) return null;
+
+                using Icon? extracted = System.Drawing.Icon.ExtractAssociatedIcon(rutaResuelta);
+                if (extracted == null) return null;
+
+                return Imaging.CreateBitmapSourceFromHIcon(
+                    extracted.Handle,
+                    Int32Rect.Empty,
+                    BitmapSizeOptions.FromEmptyOptions());
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private string ResolverRutaEjecutable(string comando)
+        {
+            if (File.Exists(comando)) return comando;
+
+            string system32 = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", comando);
+            if (File.Exists(system32)) return system32;
+
+            return comando;
         }
 
         private void AlternarBarra_Click(object sender, RoutedEventArgs e)
@@ -90,23 +229,6 @@ namespace LiquidDock
         {
             TxtReloj.Text = DateTime.Now.ToString("HH:mm:ss");
             TxtFechaCompleta.Text = DateTime.Now.ToString("dddd, dd MMMM yyyy");
-        }
-
-        private void LanzarApp_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is Button btn && btn.Tag is string comando)
-            {
-                EjecutarProceso(comando);
-            }
-        }
-
-        private void EjecutarRuta_Click(object sender, RoutedEventArgs e)
-        {
-            string ruta = TxtRutaPrograma.Text.Trim();
-            if (!string.IsNullOrWhiteSpace(ruta))
-            {
-                EjecutarProceso(ruta);
-            }
         }
 
         private void EjecutarProceso(string comando)
